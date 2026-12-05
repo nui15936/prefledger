@@ -3,3 +3,5 @@ dist/
 *.db
 *.db-journal
 .DS_Store
+synthetic-fixture.jsonl
+synthetic-fixture.dims.json
