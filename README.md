@@ -82,6 +82,46 @@ observation events, register dimension schemas, and inject the returned
 preferences. Vocabulary normalization (mapping surface forms to `value`
 keys) is the bridge's job, since the words worth merging differ per product.
 
+## Example: reference bridge
+
+`examples/reference-bridge/` is a small, fully fictional host application
+(a dummy drawing app) showing the whole integration: registering dimension
+schemas (exclusive and multi_label, across two contexts), converting host
+feedback — explicit ratings, implicit signals, injected proposals and one
+`blamed` rating — into observations, `pin()` rules, `select()` rendered
+into a sample prompt text, and `listPreferences()` with reasons.
+
+```sh
+npm run build && node examples/reference-bridge/main.mjs
+```
+
+## Backtest & tuning CLIs
+
+Two dependency-free CLIs (Node standard library + this library) work on a
+JSONL observation log, plus a deterministic synthetic fixture generator:
+
+```sh
+npm run make-fixture -- fixture.jsonl 42     # writes fixture.jsonl + fixture.dims.json
+npm run backtest -- fixture.jsonl --dims fixture.dims.json
+npm run tune -- fixture.jsonl --dims fixture.dims.json
+```
+
+- **backtest** replays the log in timestamp order, prequentially (predict
+  before learning each explicit feedback event), and reports log loss /
+  Brier for prefledger against three baselines — no-memory base rate,
+  plain Beta-Binomial without discounting, and a sliding-window (20)
+  frequency model — plus the early-retraction rate (officials that receive
+  an explicit negative within 10 subsequent observations in the same
+  context), the false-official proxy.
+- **tune** grid-searches γ, the injected discount and the implicit
+  strength scale by prequential log loss. It only *recommends* a parameter
+  set when it beats the defaults by at least 2% relative log loss;
+  otherwise it reports `KEEP DEFAULTS`.
+- **make-fixture** generates a log with known ground truth (stable
+  preferences, a mid-way reversal, noise, a co-occurring irrelevant
+  attribute) so both CLIs can be exercised without real data. Same seed →
+  byte-identical output.
+
 ## What prefledger does *not* claim
 
 - It is not a fully automatic personalization system: a Pin/mute escape
@@ -93,9 +133,11 @@ keys) is the bridge's job, since the words worth merging differ per product.
 ## Development
 
 ```sh
-npm test          # vitest unit tests
+npm test          # vitest unit tests (incl. backtest/tune CLI tests)
 npm run build     # tsc
 npm run sim       # synthetic simulator (reversal / false-official / 1-K checks)
+npm run backtest -- <events.jsonl> [--dims <dims.json>]
+npm run tune -- <events.jsonl> [--dims <dims.json>]
 ```
 
 See `docs/SPEC.md` for the language-agnostic specification (event schema and
